@@ -66,7 +66,7 @@ with app.app_context():
 class CustomerSchema(ma.SQLAlchemySchema):
     class Meta:
         model = Customer
-        load_instance = True 
+        load_instance = False 
         unknown = EXCLUDE
     id      = auto_field(dump_only=True)
     name    = auto_field(required=True)
@@ -76,7 +76,7 @@ class CustomerSchema(ma.SQLAlchemySchema):
 class ProductSchema(ma.SQLAlchemySchema):
     class Meta:
         model = Product
-        load_instance = True
+        load_instance = False
         unknown = EXCLUDE
     id = auto_field(dump_only=True)
     name = auto_field(required=True)
@@ -85,7 +85,7 @@ class ProductSchema(ma.SQLAlchemySchema):
 class OrdersSchema(ma.SQLAlchemySchema):
     class Meta:
         model = Orders
-        load_instance = True
+        load_instance = False
         include_fk = True
         unknown = EXCLUDE
     id = auto_field(dump_only=True)
@@ -248,22 +248,22 @@ def add_order():
          
         return jsonify({"Message": "Invalid customer id"}), 400
      
-    @app.route('/orders/<int:order_id>/add_product/<int:product_id>', methods=['PUT'])
-    def add_product(order_id, product_id):
-        order = db.session.get(Orders, order_id)
-        product = db.session.get(Product, product_id)
-        
-        if order and product:
-            if product not in order.products:
-                order.products.append(product)
-                db.session.commit()
-                
-                return jsonify({"Message": "Product added to order successfully",
-                                "order": order_schema.dump(order)}), 200
-            else:
-                return jsonify({"Message": "Product already in order"}), 400
+@app.route('/orders/<int:order_id>/add_product/<int:product_id>', methods=['PUT'])
+def add_product(order_id, product_id):
+    order = db.session.get(Orders, order_id)
+    product = db.session.get(Product, product_id)
+    
+    if order and product:
+        if product not in order.products:
+            order.products.append(product)
+            db.session.commit()
+            
+            return jsonify({"Message": "Product added to order successfully",
+                            "order": order_schema.dump(order)}), 200
         else:
-            return jsonify({"Message": "Invalid order id or product id"}), 400
+            return jsonify({"Message": "Product already in order"}), 400
+    else:
+        return jsonify({"Message": "Invalid order id or product id"}), 400
     order = db.session.get(Product, id)
 
 @app.route('/orders/<int:id>', methods=['DELETE'])
