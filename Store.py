@@ -38,8 +38,8 @@ class Customer(Base):
 order_products = db.Table(
     'order_products',
     Base.metadata,
-    db.Column('order_id', db.ForeignKey('orders.id')),
-    db.Column('product_id', db.ForeignKey('products.id'))
+    db.Column('order_id', db.ForeignKey('orders.id'), primary_key=True),
+    db.Column('product_id', db.ForeignKey('products.id'), primary_key=True)
 )
     
     
@@ -47,25 +47,26 @@ class Orders(Base):
     __tablename__ = 'orders'
     
     id: Mapped[int] = mapped_column(primary_key=True)
-    order_date: Mapped[Date] = mapped_column(db.Date, nullable=False)
+    order_date: Mapped[Date] = mapped_column(db.Date, nullable=False, default=db.func.current_date())
     customer_id: Mapped[int] = mapped_column( db.ForeignKey('customers.id'))
     customer: Mapped['Customer'] = db.relationship(back_populates='orders')
-    products: Mapped[List['Product']] = db.relationship(secondary='order_products', back_populates='orders')
+    products: Mapped[List['Product']] = db.relationship(secondary=order_products, back_populates='orders')
     
 class Product(Base):
     __tablename__ = 'products'
     
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(db.String(225), nullable=False)
+    name: Mapped[str] = mapped_column(db.String(225), nullable=False,)
     price: Mapped[float] = mapped_column(db.Float, nullable=False)
-    orders: Mapped[List['Orders']] = db.relationship(secondary='order_products', back_populates='products')
+    orders: Mapped[List['Orders']] = db.relationship(secondary=order_products, back_populates='products')
     
 with app.app_context():
     db.create_all()
     
 class CustomerSchema(ma.SQLAlchemySchema):
     class Meta:
-        model = Customer 
+        model = Customer
+        load_instance = True 
         unknown = EXCLUDE
     id      = auto_field(dump_only=True)
     name    = auto_field(required=True)
@@ -75,6 +76,7 @@ class CustomerSchema(ma.SQLAlchemySchema):
 class ProductSchema(ma.SQLAlchemySchema):
     class Meta:
         model = Product
+        load_instance = True
         unknown = EXCLUDE
     id = auto_field(dump_only=True)
     name = auto_field(required=True)
@@ -83,12 +85,15 @@ class ProductSchema(ma.SQLAlchemySchema):
 class OrdersSchema(ma.SQLAlchemySchema):
     class Meta:
         model = Orders
+        load_instance = True
+        include_fk = True
         unknown = EXCLUDE
     id = auto_field(dump_only=True)
+    
     order_date = auto_field(required=True)
     customer_id = auto_field(required=True)
     
-        include_fk = True
+    include_fk = True
         
 customer_schema = CustomerSchema()
 customers_schema = CustomerSchema(many=True)
@@ -225,7 +230,8 @@ def add_order():
     try:
         order_data = order_schema.load(request.json)
     except ValidationError as err:
-        return jsonify(err.messages), 400
+        return jsonify(e.messages), 400
+   
     
     customer = db.session.get(Customer, order_data['customer_id'])
     
@@ -260,7 +266,7 @@ def add_order():
             return jsonify({"Message": "Invalid order id or product id"}), 400
     order = db.session.get(Product, id)
 
-@app.route('/orders', methods=['DELETE'])
+@app.route('/orders/<int:id>', methods=['DELETE'])
 def delete_order(id):
     order = db.session.get(Orders, id)
     if not order:
